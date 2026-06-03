@@ -1,0 +1,7 @@
+#!/bin/sh
+# systemd generator: makes multi-user.target Want= attestation-server.service
+# without needing a persistent .wants/ symlink in the image. Runs early at
+# every boot, before any units are loaded.
+mkdir -p "$1/multi-user.target.wants"
+ln -sf /etc/systemd/system/attestation-server.service \
+       "$1/multi-user.target.wants/attestation-server.service"

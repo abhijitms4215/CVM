@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secure Health Data AI Processor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 font-sans text-slate-900">
+  <div class="min-h-screen grid grid-cols-[260px_1fr]">
+    <aside class="bg-[#0078D4] text-white p-5">
+      <h2 class="text-xl font-semibold tracking-wide">Azure Portal</h2>
+      <p class="text-sm mt-3 opacity-90">Confidential Computing</p>
+      <p class="text-sm mt-1">Secure AI App</p>
+    </aside>
+
+    <main class="p-8 space-y-6 overflow-auto">
+      <div>
+        <h1 class="text-3xl font-semibold">Secure Health Data AI Processor</h1>
+        <p class="text-red-600 font-semibold mt-1">🔒 Loads only in attested CVMs</p>
+      </div>
+
+      <section class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <label for="scenario" class="font-medium">Scenario:</label>
+        <select id="scenario" class="border border-slate-300 p-2 ml-2 rounded-md bg-white">
+          <option value="pass">✅ Attestation Passed</option>
+          <option value="fail">❌ Attestation Failed</option>
+        </select>
+      </section>
+
+      <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-5">
+        <div>
+          <label class="block text-sm font-semibold text-slate-800 mb-1">AI Model URL</label>
+          <p class="text-xs text-slate-500 mb-2">Example: Provide a downloadable URL for your model artifact. The app attempts to fetch and download it only after attestation passes.</p>
+          <input id="modelUrl" class="border border-slate-300 p-3 w-full rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. downloadable model artifact URL" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-semibold text-slate-800 mb-1">Sensitive Health Data Path</label>
+          <p class="text-xs text-slate-500 mb-2">Example: Provide a protected location for sensitive healthcare data.</p>
+          <input id="dataPath" class="border border-slate-300 p-3 w-full rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. protected data repository path" />
+        </div>
+
+        <button id="attestBtn" onclick="startAttestation()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium shadow-sm">
+          Run Attestation
+        </button>
+      </section>
+
+      <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center mb-2">
+          <span class="font-medium">Attestation</span>
+          <span id="attestStatus" class="text-slate-500">Not started</span>
+        </div>
+        <div class="bg-slate-200 h-3 rounded-full overflow-hidden">
+          <div id="attestBar" class="bg-gradient-to-r from-blue-500 to-blue-700 h-3 rounded-full transition-all duration-300" style="width:0%"></div>
+        </div>
+      </section>
+
+      <section id="jwtSection" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm mb-3 font-semibold">Attestation JWT (Decoded Claims)</p>
+   <pre id="jwtClaims" class="bg-black text-green-400 p-4 rounded-lg text-xs overflow-x-auto leading-6"></pre>
+        <p class="text-xs text-slate-500 mt-3">Only validated claims are used for key release policy enforcement.</p>
+      </section>
+
+      <section id="result" class="hidden p-4 rounded-xl border text-sm"></section>
+
+      <section id="modelSection" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center gap-4">
+          <span class="font-medium">Load AI Model</span>
+          <span id="modelStatus" class="text-slate-500 text-right">Pending</span>
+        </div>
+        <p id="modelSubtext" class="text-xs text-slate-500 mt-2 hidden"></p>
+      </section>
+
+      <section id="dataSection" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center gap-4">
+          <span class="font-medium">Load Sensitive Health Data</span>
+          <span id="dataStatus" class="text-slate-500 text-right">Pending</span>
+        </div>
+      </section>
+
+      <button id="keyBtn" disabled onclick="startKeyFlow()" class="bg-slate-300 text-white px-6 py-3 rounded-lg font-medium shadow-sm cursor-not-allowed">
+        Securely retrieve key to decrypt AI model and Health data
+      </button>
+
+      <section id="flow" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-5">
+        <div>
+          <div class="flex justify-between items-center text-sm mb-1">
+            <p>Sending attestation to AKV</p>
+            <span id="k1status" class="text-slate-500"></span>
+          </div>
+          <div class="bg-slate-200 h-3 rounded-full overflow-hidden"><div id="k1" class="bg-green-500 h-3 rounded-full" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between items-center text-sm mb-1">
+            <p>Retrieving key</p>
+            <span id="k2status" class="text-slate-500"></span>
+          </div>
+          <div class="bg-slate-200 h-3 rounded-full overflow-hidden"><div id="k2" class="bg-green-500 h-3 rounded-full" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between items-center text-sm mb-1">
+            <p>Decrypting AI model &amp; data</p>
+            <span id="k3status" class="text-slate-500"></span>
+          </div>
+          <div class="bg-slate-200 h-3 rounded-full overflow-hidden"><div id="k3" class="bg-green-500 h-3 rounded-full" style="width:0%"></div></div>
+        </div>
+      </section>
+
+      <section id="keyReleaseSection" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-start gap-4">
+          <div>
+            <h3 class="text-lg font-semibold">Key Release Result</h3>
+            <p id="keyReleaseText" class="text-sm text-slate-700 mt-2"></p>
+          </div>
+          <div id="keyBadge" class="px-3 py-1 rounded-full text-sm font-medium"></div>
+        </div>
+        <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-4">
+          <p class="text-xs uppercase tracking-wide text-slate-500 mb-2">Released key material (redacted)</p>
+          <code id="releasedKey" class="text-sm text-blue-700 break-all"></code>
+        </div>
+      </section>
+    </main>
+  </div>
+
+<script>
+  const passClaims = `{
+  "iss": "https://attest.azure.net",
+  "iat": 1716230400,
+  "exp": 1716234000,
+  "x-ms-attestation-type": "SNP",
+  "x-ms-attestation-tee-status": "OK",
+  "x-ms-sevsnpvm-hostdata": "b7c8a9e3d4f1...",
+  "x-ms-sevsnpvm-reportdata": "e1f9b34c7a21...",
+  "x-ms-attestation-svn": "2",
+  "x-ms-runtime": {
+    "vmSize": "Standard_DC2as_v5",
+    "region": "westus2"
+  },
+  "secure_measurement": "abc123securehash"
+}`;
+
+  const failClaims = `{
+  "iss": "https://attest.azure.net",
+  "iat": 1716230400,
+  "exp": 1716234000,
+  "x-ms-attestation-type": "SNP",
+  "x-ms-attestation-tee-status": "FAILED",
+  "x-ms-sevsnpvm-hostdata": "b7c8a9e3d4f1...",
+  "x-ms-sevsnpvm-reportdata": "mismatch...",
+  "x-ms-attestation-svn": "2",
+  "secure_measurement": "unexpectedMeasurementHash"
+}`;
+
+  function resetUI() {
+    document.getElementById('attestBar').style.width = '0%';
+    document.getElementById('attestStatus').innerText = 'Not started';
+    ['jwtSection','result','modelSection','dataSection','flow','keyReleaseSection'].forEach(id => {
+      document.getElementById(id).classList.add('hidden');
+    });
+    document.getElementById('result').className = 'hidden p-4 rounded-xl border text-sm';
+    document.getElementById('modelStatus').innerText = 'Pending';
+    document.getElementById('dataStatus').innerText = 'Pending';
+    document.getElementById('modelSubtext').classList.add('hidden');
+    document.getElementById('modelSubtext').innerText = '';
+    document.getElementById('k1').style.width = '0%';
+    document.getElementById('k2').style.width = '0%';
+    document.getElementById('k3').style.width = '0%';
+    document.getElementById('k1status').innerText = '';
+    document.getElementById('k2status').innerText = '';
+    document.getElementById('k3status').innerText = '';
+    document.getElementById('keyReleaseText').innerText = '';
+    document.getElementById('releasedKey').innerText = '';
+    document.getElementById('keyBadge').className = 'px-3 py-1 rounded-full text-sm font-medium';
+    document.getElementById('keyBadge').innerText = '';
+    const keyBtn = document.getElementById('keyBtn');
+    keyBtn.disabled = true;
+    keyBtn.className = 'bg-slate-300 text-white px-6 py-3 rounded-lg font-medium shadow-sm cursor-not-allowed';
+  }
+
+  function startAttestation() {
+    resetUI();
+    let p = 0;
+    const bar = document.getElementById('attestBar');
+    const status = document.getElementById('attestStatus');
+    const scenario = document.getElementById('scenario').value;
+
+    const timer = setInterval(() => {
+      p += 80;
+      bar.style.width = p + '%';
+      status.innerText = 'Attesting...';
+      if (p >= 100) {
+        clearInterval(timer);
+        handleResult(scenario);
+      }
+    }, 400);
+  }
+
+  async function handleResult(scenario) {
+    const result = document.getElementById('result');
+    const keyBtn = document.getElementById('keyBtn');
+    const jwtSection = document.getElementById('jwtSection');
+    const jwtClaims = document.getElementById('jwtClaims');
+    const modelSection = document.getElementById('modelSection');
+    const dataSection = document.getElementById('dataSection');
+
+    result.classList.remove('hidden');
+    jwtSection.classList.remove('hidden');
+
+    if (scenario === 'pass') {
+      document.getElementById('attestStatus').innerText = '✅ Passed';
+      
+const response = await fetch('/api/attest');
+const data = await response.json();
+function decodeJwt(token) {
+  try {
+    const payload = token.split('.')[1];
+
+    const base64 = payload
+      .replace(/-/g, '+')
+      .replace(/_/g, '/');
+
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map(c =>
+          '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)
+        )
+        .join('')
+    );
+
+    return JSON.parse(json);
+  } catch (e) {
+    return {
+      error: 'Failed to decode JWT',
+      details: e.message
+    };
+  }
+}
+
+const claims = decodeJwt(data.token);
+
+jwtClaims.textContent =
+  JSON.stringify(claims, null, 2);
+
+
+      result.className = 'p-4 rounded-xl border text-sm bg-green-50 border-green-300 text-green-900';
+      result.innerHTML = '✅ Trusted CVM — Attestation successful. Claims satisfy key release policy.';
+
+      modelSection.classList.remove('hidden');
+      dataSection.classList.remove('hidden');
+
+      setTimeout(() => {
+        document.getElementById('modelStatus').innerText = '⏳ Downloading model artifact...';
+      }, 800);
+
+      const modelDelay = new Promise(resolve => setTimeout(resolve, 900));
+      await modelDelay;
+      const modelOk = await downloadModelArtifact();
+      document.getElementById('modelStatus').innerText = modelOk ? '✅ Downloaded' : '⚠️ Download unavailable';
+
+      setTimeout(() => {
+        document.getElementById('dataStatus').innerText = '⏳ Loading...';
+      }, 700);
+
+      setTimeout(() => {
+        document.getElementById('dataStatus').innerText = '✅ Completed';
+        keyBtn.disabled = false;
+        keyBtn.className = 'bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium shadow-sm';
+      }, 1700);
+    } else {
+      document.getElementById('attestStatus').innerText = '❌ Failed';
+      jwtClaims.textContent = failClaims;
+      result.className = 'p-4 rounded-xl border text-sm bg-red-50 border-red-300 text-red-900';
+      result.innerHTML = '❌ Untrusted environment — key retrieval blocked because attestation claims do not satisfy policy.';
+    }
+  }
+
+async function downloadModelArtifact() {
+  const url = document.getElementById('modelUrl').value.trim();
+  const subtext = document.getElementById('modelSubtext');
+
+  subtext.classList.remove('hidden');
+
+  if (!url) {
+    subtext.innerText = 'No model URL provided.';
+    return false;
+  }
+
+  try {
+    subtext.innerText = 'Sending model URL to CVM for secure download...';
+
+const response = await fetch('/download-model', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        modelUrl: url
+      })
+    });
+
+ const rawText = await response.text();
+
+console.log("Download API response:");
+console.log(rawText);
+
+let data;
+
+try {
+    data = JSON.parse(rawText);
+}
+catch (e) {
+    throw new Error(
+        "Response was not JSON. First 500 chars:\n" +
+        rawText.substring(0, 500)
+    );
+}
+
+if (!response.ok || !data.success) {
+    throw new Error(data.error || 'Download failed');
+}
+
+    subtext.innerText =
+      `Model downloaded successfully to ${data.path}`;
+
+    return true;
+  }
+  catch (err) {
+    subtext.innerText =
+      `Server-side download failed: ${err.message}`;
+
+    return false;
+  }
+}  
+function startKeyFlow() {
+    document.getElementById('flow').classList.remove('hidden');
+    animate('k1', 'k1status', '✅ Sent');
+    setTimeout(() => animate('k2', 'k2status', '✅ Released'), 1100);
+    setTimeout(() => animate('k3', 'k3status', '✅ Decrypted'), 2200);
+    setTimeout(showKeyRelease, 3400);
+  }
+
+  function animate(id, statusId, doneText) {
+    let w = 0;
+    const el = document.getElementById(id);
+    const statusEl = document.getElementById(statusId);
+    statusEl.innerText = '⏳ In progress';
+    const timer = setInterval(() => {
+      w += 10;
+      el.style.width = w + '%';
+      if (w >= 100) {
+        clearInterval(timer);
+        statusEl.innerText = doneText;
+      }
+    }, 100);
+  }
+
+  function showKeyRelease() {
+    const section = document.getElementById('keyReleaseSection');
+    const text = document.getElementById('keyReleaseText');
+    const badge = document.getElementById('keyBadge');
+    const releasedKey = document.getElementById('releasedKey');
+
+    section.classList.remove('hidden');
+    text.innerText = 'AKV evaluated the attestation JWT, validated the required claims, and released a decryption key to the trusted CVM.';
+    badge.className = 'px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800';
+    badge.innerText = 'Released';
+    releasedKey.innerText = 'kid: https://contoso-akv.vault.azure.net/keys/health-ai-key/7a91...  |  key: 4f2a-9c7b-****-****';
+  }
+</script>
+</body>
+</html>
